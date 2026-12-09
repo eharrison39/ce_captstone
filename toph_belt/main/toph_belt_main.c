@@ -23,6 +23,7 @@
 #define MIN_PERCENT 35U
 
 static const char *TAG = "lidar_motors";
+/** @brief Hardware and PWM-channel assignment for one directional motor. */
 typedef struct { gpio_num_t pin; ledc_channel_t channel; const char *position; } motor_t;
 /*
  * Motor locations, left to right, when the wearer faces the same direction as
@@ -44,6 +45,15 @@ static i2c_master_dev_handle_t lidar_device;
 static VL53L5CX_Configuration lidar;
 static VL53L5CX_ResultsData results;
 
+/**
+ * @brief Write a VL53L5CX register over the configured ESP-IDF I2C device.
+ *
+ * This is the write callback required by the ST driver. The driver's address
+ * is already stored in @c lidar_device, so @p address is intentionally unused.
+ * The sensor expects its 16-bit register address before the payload.
+ *
+ * @return 0 on success, or -1 when the I2C transaction fails.
+ */
 static int32_t lidar_write(uint16_t address, uint16_t reg, uint8_t *data, uint16_t size) {
     (void)address;
     uint8_t reg_bytes[2] = {(uint8_t)(reg >> 8), (uint8_t)reg};
@@ -53,21 +63,47 @@ static int32_t lidar_write(uint16_t address, uint16_t reg, uint8_t *data, uint16
     };
     return i2c_master_multi_buffer_transmit(lidar_device, buffers, 2, I2C_TIMEOUT_MS) == ESP_OK ? 0 : -1;
 }
+
+/**
+ * @brief Read bytes from a VL53L5CX register over I2C.
+ *
+ * This callback first writes the 16-bit register address, then performs a
+ * repeated-start read. It is installed in the ST driver's platform object.
+ *
+ * @return 0 on success, or -1 when the I2C transaction fails.
+ */
 static int32_t lidar_read(uint16_t address, uint16_t reg, uint8_t *data, uint16_t size) {
     (void)address;
     uint8_t reg_bytes[2] = {(uint8_t)(reg >> 8), (uint8_t)reg};
     return i2c_master_transmit_receive(lidar_device, reg_bytes, sizeof(reg_bytes), data, size,
                                        I2C_TIMEOUT_MS) == ESP_OK ? 0 : -1;
 }
+
+/** @brief Return the ESP timer value in milliseconds for the sensor driver. */
 static int32_t get_tick_ms(void) { return (int32_t)(esp_timer_get_time() / 1000LL); }
 
+/**
+ * @brief Set one haptic motor's PWM output as a percentage of full duty.
+ *
+ * @param index Index in @c motors (0--3).
+ * @param percent Requested duty cycle; values above 100 are clamped.
+ */
 static void motor_set_percent(size_t index, uint8_t percent) {
     if (percent > 100U) percent = 100U;
     uint32_t duty = ((uint32_t)percent * PWM_MAX) / 100U;
     ESP_ERROR_CHECK(ledc_set_duty(LEDC_LOW_SPEED_MODE, motors[index].channel, duty));
     ESP_ERROR_CHECK(ledc_update_duty(LEDC_LOW_SPEED_MODE, motors[index].channel));
 }
+
+/** @brief Turn off every haptic motor, including after a sensor error. */
 static void motors_off(void) { for (size_t i = 0; i < MOTOR_COUNT; ++i) motor_set_percent(i, 0); }
+
+/**
+ * @brief Configure the shared 200 Hz LEDC timer and the four motor channels.
+ *
+ * All outputs begin at zero duty. Keep the entries in @c motors and the
+ * physical wiring synchronized when changing a GPIO or LEDC channel.
+ */
 static void motors_init(void) {
     const ledc_timer_config_t timer = {.speed_mode = LEDC_LOW_SPEED_MODE,
         .duty_resolution = LEDC_TIMER_10_BIT, .timer_num = LEDC_TIMER_0,
@@ -80,6 +116,15 @@ static void motors_init(void) {
         ESP_ERROR_CHECK(ledc_channel_config(&channel));
     }
 }
+
+/**
+ * @brief Convert an object distance in millimetres to motor intensity.
+ *
+ * The response is linear between FULL_DISTANCE_MM and OFF_DISTANCE_MM. It
+ * retains MIN_PERCENT for in-range targets so a distant object is perceptible.
+ *
+ * @return PWM percentage in the inclusive range 0--100.
+ */
 static uint8_t distance_to_percent(uint16_t distance) {
     /*
      * Closer objects feel stronger:
@@ -92,11 +137,18 @@ static uint8_t distance_to_percent(uint16_t distance) {
     return MIN_PERCENT + ((OFF_DISTANCE_MM - distance) * (100U - MIN_PERCENT)) /
                          (OFF_DISTANCE_MM - FULL_DISTANCE_MM);
 }
+
+/** @brief Map one VL53L5CX 8x8 zone to its corresponding motor index. */
 static size_t motor_for_zone(uint8_t zone);
-/*
- * Return the closest valid object in each motor's sector.  A motor's strength
- * is based on the closest object in its own sector, independently of objects
- * in the other three sectors.  UINT16_MAX means that sector has no object.
+/**
+ * @brief Find the nearest valid target in every motor sector of a sensor frame.
+ *
+ * @param frame Completed VL53L5CX measurement frame.
+ * @param nearest Output distances in millimetres; UINT16_MAX denotes no valid
+ *                target in that sector.
+ *
+ * Each motor is evaluated independently, so targets in multiple sectors can
+ * activate multiple motors in the same frame.
  */
 static void find_nearest_targets_per_motor(const VL53L5CX_ResultsData *frame,
                                            uint16_t nearest[MOTOR_COUNT]) {
@@ -111,8 +163,10 @@ static void find_nearest_targets_per_motor(const VL53L5CX_ResultsData *frame,
         }
     }
 }
-/*
- * Map pairs of raw grid rows to motors, from the first row to the last:
+/**
+ * @brief Convert a raw 8x8 grid index to a directional motor index.
+ *
+ * Pairs of raw grid rows map from the first row to the last as follows:
  *
  *   rows 1-2 -> motors[3], GPIO 33
  *   rows 3-4 -> motors[2], GPIO 25
@@ -122,6 +176,14 @@ static void find_nearest_targets_per_motor(const VL53L5CX_ResultsData *frame,
 static size_t motor_for_zone(uint8_t zone) {
     return MOTOR_COUNT - 1U - (zone / GRID_WIDTH) / (GRID_WIDTH / MOTOR_COUNT);
 }
+
+/**
+ * @brief Power, connect, configure, and start the VL53L5CX sensor.
+ *
+ * The function enables the sensor through LPn, creates I2C0 at 400 kHz,
+ * installs the driver's callbacks, and starts 8x8 ranging at 10 Hz. Any
+ * initialization failure is fatal and is reported by ESP-IDF.
+ */
 static void lidar_init(void) {
     ESP_ERROR_CHECK(gpio_reset_pin(LIDAR_LPN_GPIO));
     ESP_ERROR_CHECK(gpio_set_direction(LIDAR_LPN_GPIO, GPIO_MODE_OUTPUT));
@@ -144,6 +206,14 @@ static void lidar_init(void) {
     ESP_ERROR_CHECK(vl53l5cx_set_ranging_frequency_hz(&lidar, 10) == VL53L5CX_STATUS_OK ? ESP_OK : ESP_FAIL);
     ESP_ERROR_CHECK(vl53l5cx_start_ranging(&lidar) == VL53L5CX_STATUS_OK ? ESP_OK : ESP_FAIL);
 }
+
+/**
+ * @brief ESP-IDF application entry point and continuous haptic-control loop.
+ *
+ * Each completed sensor frame is reduced to the nearest valid target in each
+ * of four sectors, then translated to independent motor PWM levels. If the
+ * sensor is unavailable or a frame cannot be read, the motors switch off.
+ */
 void app_main(void) {
     motors_init(); motors_off(); lidar_init();
     ESP_LOGI(TAG, "Lidar active: GPIO 27, 26, 25, 33 map left to right");
