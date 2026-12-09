@@ -16,7 +16,6 @@
 #define LIDAR_ADDR (VL53L5CX_DEFAULT_I2C_ADDRESS >> 1)
 #define I2C_TIMEOUT_MS 2000
 #define GRID_WIDTH 8U
-#define FOV_TENTHS_DEG 450
 #define MOTOR_COUNT 4U
 #define PWM_MAX 1023U
 #define OFF_DISTANCE_MM 1600U
@@ -93,12 +92,7 @@ static uint8_t distance_to_percent(uint16_t distance) {
     return MIN_PERCENT + ((OFF_DISTANCE_MM - distance) * (100U - MIN_PERCENT)) /
                          (OFF_DISTANCE_MM - FULL_DISTANCE_MM);
 }
-static int16_t zone_to_horizontal_angle(uint8_t zone) {
-    const uint8_t scene_column = GRID_WIDTH - 1U - (zone % GRID_WIDTH);
-    return (int16_t)((((int32_t)(2U * scene_column + 1U) - GRID_WIDTH) * FOV_TENTHS_DEG) /
-                     (2 * GRID_WIDTH));
-}
-static size_t motor_for_angle(int16_t angle);
+static size_t motor_for_zone(uint8_t zone);
 /*
  * Return the closest valid object in each motor's sector.  A motor's strength
  * is based on the closest object in its own sector, independently of objects
@@ -112,25 +106,21 @@ static void find_nearest_targets_per_motor(const VL53L5CX_ResultsData *frame,
         const uint8_t status = frame->target_status[zone];
         if (frame->nb_target_detected[zone] > 0 && (status == 5 || status == 9) &&
             distance > 0) {
-            const size_t motor = motor_for_angle(zone_to_horizontal_angle(zone));
+            const size_t motor = motor_for_zone(zone);
             if ((uint16_t)distance < nearest[motor]) nearest[motor] = (uint16_t)distance;
         }
     }
 }
 /*
- * Divide the approximately 45-degree horizontal lidar field of view into four
- * equal sectors.  This returns the motor associated with one lidar zone:
+ * Map pairs of raw grid rows to motors, from the first row to the last:
  *
- *   far-left quarter  -> motors[0], GPIO 27
- *   left quarter      -> motors[1], GPIO 26
- *   right quarter     -> motors[2], GPIO 25
- *   far-right quarter -> motors[3], GPIO 33
+ *   rows 1-2 -> motors[3], GPIO 33
+ *   rows 3-4 -> motors[2], GPIO 25
+ *   rows 5-6 -> motors[1], GPIO 26
+ *   rows 7-8 -> motors[0], GPIO 27
  */
-static size_t motor_for_angle(int16_t angle) {
-    int32_t index = ((int32_t)angle + FOV_TENTHS_DEG / 2) / (FOV_TENTHS_DEG / MOTOR_COUNT);
-    if (index < 0) index = 0;
-    if (index >= MOTOR_COUNT) index = MOTOR_COUNT - 1;
-    return (size_t)index;
+static size_t motor_for_zone(uint8_t zone) {
+    return MOTOR_COUNT - 1U - (zone / GRID_WIDTH) / (GRID_WIDTH / MOTOR_COUNT);
 }
 static void lidar_init(void) {
     ESP_ERROR_CHECK(gpio_reset_pin(LIDAR_LPN_GPIO));
