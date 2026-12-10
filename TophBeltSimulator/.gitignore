@@ -1,0 +1,10 @@
+# .NET build output
+**/bin/
+**/obj/
+
+# IDE settings
+.idea/
+*.DotSettings.user
+
+# macOS files
+.DS_Store

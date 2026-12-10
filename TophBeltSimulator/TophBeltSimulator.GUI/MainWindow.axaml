@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="1220" d:DesignHeight="780"
+        x:Class="TophBeltSimulator.GUI.MainWindow"
+        Title="Vision Belt | Haptic Spatial Awareness Simulator"
+        Width="1220" Height="780" MinWidth="1000" MinHeight="680">
+    <Grid Background="#07111F" RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,330" Margin="24">
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,18" ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+                <TextBlock Text="VISION BELT" FontSize="28" FontWeight="Bold" Foreground="#EAF7FF" />
+                <TextBlock Text="Live haptic feedback emulator • 3 front sensor zones • 12 belt motors" FontSize="14" Foreground="#9CB6C9" />
+            </StackPanel>
+            <Border Grid.Column="1" Background="#102A3A" CornerRadius="14" Padding="14,7" VerticalAlignment="Center">
+                <TextBlock x:Name="ModeLabel" Text="EXPLORATION MODE" FontWeight="SemiBold" Foreground="#55D6FF" />
+            </Border>
+        </Grid>
+        <Border Grid.Row="1" Grid.Column="0" Background="#0D1B2A" BorderBrush="#24445A" BorderThickness="1" CornerRadius="14" Margin="0,0,18,0">
+            <Canvas x:Name="SimulationCanvas" Width="780" Height="570" Background="#0D1B2A" ClipToBounds="True"
+                    PointerPressed="SimulationCanvasPointerPressed"
+                    PointerMoved="SimulationCanvasPointerMoved"
+                    PointerReleased="SimulationCanvasPointerReleased" />
+        </Border>
+        <Border Grid.Row="1" Grid.Column="1" Background="#0D1B2A" BorderBrush="#24445A" BorderThickness="1" CornerRadius="14" Padding="20">
+            <ScrollViewer>
+                <StackPanel Spacing="13">
+                    <TextBlock Text="LIVE DISTANCE" FontSize="13" FontWeight="Bold" Foreground="#8DAABE" />
+                    <TextBlock x:Name="NearestDistanceText" Text="No obstacle in range" FontSize="25" FontWeight="Bold" Foreground="#EAF7FF" TextWrapping="Wrap" />
+                    <TextBlock x:Name="FeedbackText" Text="Belt motors are idle" Foreground="#9CB6C9" TextWrapping="Wrap" />
+                    <Separator Background="#24445A" Margin="0,4" />
+                    <TextBlock Text="CONTROLS" FontSize="13" FontWeight="Bold" Foreground="#8DAABE" />
+                    <Button Content="Add obstacle" Click="AddObstacleClick" HorizontalAlignment="Stretch" />
+                    <Button Content="Reset exploration scene" Click="ResetSceneClick" HorizontalAlignment="Stretch" />
+                    <Button x:Name="TrainingButton" Content="Start walking demo" Click="TrainingButtonClick" HorizontalAlignment="Stretch" />
+                    <TextBlock x:Name="ControlHint" Text="Drag an obstacle to test a direction. Click open space to add another." Foreground="#9CB6C9" FontSize="12" TextWrapping="Wrap" />
+                    <Separator Background="#24445A" Margin="0,4" />
+                    <TextBlock Text="BELT MOTOR OUTPUT" FontSize="13" FontWeight="Bold" Foreground="#8DAABE" />
+                    <StackPanel x:Name="MotorReadoutPanel" Spacing="4" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="4,16,4,0" Foreground="#7798AE" FontSize="12"
+                   Text="DEMO TIP  •  Each front sensor zone controls four motors. Stronger cyan means a nearer obstacle. In walking demo, use arrow keys." />
+    </Grid>
+</Window>
