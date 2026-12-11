@@ -194,7 +194,6 @@ The following inventory describes the intentional project files. Build products 
 | `MosfetDriver_connected_to_four_motors.HEIC` | Photograph of the MOSFET motor-driver connection to four motors. |
 | `Sensor_Haptic Demonstration1.2.MOV` | Sensor and haptic feedback demonstration video. |
 | `Encased Model Demonstration.MOV` | Demonstration video of the encased model. |
-| `Vision Belt Intro and Live Demo.mp4` | Project introduction and live-demo video. |
 | `3D Model Iterations/robot_enclosures.scad` | OpenSCAD source for the five-piece enclosure and assembly, including dimensions, cutouts, mounting features, and locking geometry. |
 | `3D Model Iterations/Version 1 Apart.png`, `Version 1 Together.png` | First enclosure iteration shown exploded and assembled. |
 | `3D Model Iterations/Version 2 Apart.png`, `Version 2 Together.png` | Second enclosure iteration shown exploded and assembled. |
@@ -224,6 +223,7 @@ The following inventory describes the intentional project files. Build products 
 | File | Contents |
 | --- | --- |
 | `README.md` | This final README. |
+| `Vision Belt Intro and Live Demo.mp4` | Project introduction and live-demo video. |
 | `.DS_Store` | macOS Finder metadata; not part of the project implementation. |
 | `*:Zone.Identifier` files | Windows alternate-data-stream exports indicating download origin; they are non-functional metadata paired with their similarly named files. |
 
