@@ -61,6 +61,14 @@ The motor GPIO pins provide control signals only. The motors require suitable ex
 
 The sensor’s eight rows are grouped in pairs. In the current physical orientation, sensor rows 1–2 drive the far-right motor, rows 3–4 the right motor, rows 5–6 the left motor, and rows 7–8 the far-left motor. See [`toph_belt/README.md`](toph_belt/README.md) for wiring, orientation, tuning constants, and troubleshooting.
 
+## Material Belt Development
+The belt’s material component was developed through several iterations. The initial prototype was made from a piece of scrap fabric cut to the required length. With assistance from a seamstress, we created a two-layer fabric belt with space between the layers for components such as the battery. This version also used Velcro closures so it could wrap around the user’s waist.
+
+After testing the first version, we found that the microcontrollers did not fit securely inside the belt and that the design did not accommodate users with different waist sizes. To address these issues, we added additional Velcro adjustment points, created dedicated pouches for each LiDAR sensor, and added small slots to hold each of the 12 vibration motors.
+
+After three to four design iterations, we produced the final belt design. Holes were then added to route the wiring through the belt and to allow the sensors an unobstructed field of view.
+
+
 ## Three-semester development record
 
 | Semester | Work completed |
